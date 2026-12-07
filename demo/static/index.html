@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060a">
+<title>Aura-omni</title>
+<link rel="stylesheet" href="vendor/katex.min.css">
+<script src="vendor/katex.min.js"></script>
+<script src="vendor/auto-render.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:        #05060a;
+    --bg-deep:   #131f4a;
+    --surface:   #131719;
+    --surface2:  #1b2124;
+    --border:    rgba(255,255,255,.08);
+    --border-strong: rgba(143,191,131,.4);
+    --text:      #eef1ec;
+    --muted:     #6d726c;
+    --sub:       #a2a8a0;
+    --accent:    #8fbf83;   /* vert sauge / olivier */
+    --accent2:   #e8b84b;   /* ambre / or */
+    --user-bub:  #223244;   /* ardoise bleutée */
+    --user-text: #e2eef5;
+    --bot-bub:   #14181d;
+    --think-bg:  #10141a;
+    --danger:    #e07a6a;
+    --radius-lg: 20px;
+    --radius-md: 14px;
+    --radius-sm: 9px;
+    --font-display: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+    --font:      'Inter', -apple-system, 'Segoe UI', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+    --mono:      'JetBrains Mono', 'Fira Code', 'SF Mono', monospace;
+    --ease:      cubic-bezier(.4,0,.2,1);
+    --ease-out:  cubic-bezier(.16,1,.3,1);
+    --ease-spring: cubic-bezier(.34,1.56,.64,1);
+    --shadow:    0 8px 28px -8px rgba(0,0,0,.55), 0 2px 8px -2px rgba(0,0,0,.4);
+    --shadow-sm: 0 2px 10px -3px rgba(0,0,0,.4);
+  }
+  html, body { height: 100%; height: 100dvh; background: linear-gradient(180deg, var(--bg) 0%, var(--bg) 45%, #0a1024 78%, var(--bg-deep) 100%); color: var(--text); font-family: var(--font); overflow: hidden; }
+  ::selection { background: rgba(143,191,131,.28); color: var(--text); }
+
+  .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 760px; margin: 0 auto; position: relative; }
+
+  /* ── Top bar ── */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; height: 58px; flex-shrink: 0;
+    background: linear-gradient(to bottom, var(--bg) 65%, transparent);
+    backdrop-filter: blur(6px);
+    position: relative; z-index: 10;
+  }
+  .topbar-icon { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+    border-radius: 50%; border: 1px solid var(--border); color: var(--sub); cursor: pointer;
+    transition: border-color .3s var(--ease-out), color .3s var(--ease-out), background .3s var(--ease-out), transform .35s var(--ease-spring);
+    background: var(--surface); }
+  .topbar-icon svg { width: 15px; height: 15px; transition: transform .3s var(--ease-spring); }
+  .topbar-icon:hover { border-color: var(--accent); color: var(--text); background: var(--surface2); transform: translateY(-1px); }
+  .topbar-icon:hover svg { transform: scale(1.08); }
+  .topbar-icon:active { transform: scale(.92); }
+  .topbar-title { display: flex; align-items: center; gap: 8px; font-family: var(--font-display);
+    font-size: 17px; font-weight: 600; letter-spacing: .6px; color: var(--text); }
+  .topbar-title .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2);
+    box-shadow: 0 0 6px var(--accent2); animation: pulseDot 2.4s ease-in-out infinite; }
+  @keyframes pulseDot { 0%,100%{opacity:1; box-shadow:0 0 6px var(--accent2)} 50%{opacity:.55; box-shadow:0 0 12px var(--accent2)} }
+
+  .meander {
+    height: 1px; flex-shrink: 0; opacity: .5;
+    background-image: repeating-linear-gradient(90deg, var(--border-strong) 0 2px, transparent 2px 14px);
+  }
+
+  /* ── Menu latéral (historique) ── */
+  .menu-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.55); backdrop-filter: blur(2px);
+    opacity: 0; pointer-events: none;
+    transition: opacity .3s var(--ease-out); z-index: 30;
+  }
+  .menu-overlay.open { opacity: 1; pointer-events: auto; }
+  .menu-panel {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 280px; max-width: 82vw;
+    background: var(--surface); border-right: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    transform: translateX(-100%); transition: transform .38s var(--ease-out);
+    z-index: 31; display: flex; flex-direction: column; padding: 16px;
+  }
+  .menu-panel.open { transform: translateX(0); }
+  .menu-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+    font-family: var(--font-display); font-size: 15px; letter-spacing: .3px; }
+  .menu-close { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border);
+    background: transparent; color: var(--sub); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all .25s var(--ease-out); }
+  .menu-close:hover { border-color: var(--accent); color: var(--text); transform: rotate(90deg); }
+  .menu-close svg { width: 13px; height: 13px; }
+  .menu-new { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong); background: var(--surface2); color: var(--text); font-size: 13px;
+    cursor: pointer; margin-bottom: 14px; font-family: var(--font); transition: all .25s var(--ease-out); width: 100%; }
+  .menu-new:hover { border-color: var(--accent); background: rgba(143,191,131,.08); transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+  .menu-new:active { transform: translateY(0) scale(.98); }
+  .menu-new svg { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+  .menu-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+  .menu-item { display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 9px 10px; border-radius: var(--radius-sm); cursor: pointer;
+    transition: background .2s var(--ease-out), border-color .2s var(--ease-out); }
+  .menu-item:hover { background: var(--surface2); }
+  .menu-item.active { background: var(--surface2); border: 1px solid var(--border-strong); }
+  .menu-item-title { flex: 1; font-size: 13px; color: var(--sub); white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; transition: color .2s var(--ease-out); }
+  .menu-item:hover .menu-item-title, .menu-item.active .menu-item-title { color: var(--text); }
+  .menu-item-del { width: 22px; height: 22px; border: none; background: transparent; color: var(--muted);
+    cursor: pointer; display: none; align-items: center; justify-content: center; border-radius: 50%; flex-shrink: 0;
+    transition: color .2s var(--ease-out), background .2s var(--ease-out); }
+  .menu-item:hover .menu-item-del { display: flex; }
+  .menu-item-del:hover { color: var(--danger); background: rgba(224,122,106,.12); }
+  .menu-item-del svg { width: 13px; height: 13px; }
+  .menu-empty { color: var(--muted); font-size: 13px; padding: 10px; text-align: center; }
+
+  /* ── Chat area ── */
+  .chat { flex: 1; overflow-y: auto; padding: 18px 20px 8px; scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+  .chat::-webkit-scrollbar { width: 5px; }
+  .chat::-webkit-scrollbar-track { background: transparent; }
+  .chat::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; transition: background .2s; }
+  .chat::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+
+  /* ── Welcome ── */
+  .welcome { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 58vh; text-align: center; gap: 10px; animation: fadeUp .5s var(--ease-out); }
+  .welcome-logo {
+    width: 60px; height: 60px; border-radius: 50%;
+    background: var(--surface); border: 1px solid var(--border-strong);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 10px; box-shadow: 0 0 36px rgba(143,191,131,.14);
+    animation: glow 4s ease-in-out infinite, float 5s ease-in-out infinite;
+  }
+  .welcome-logo svg { width: 30px; height: 30px; }
+  @keyframes glow { 0%,100%{box-shadow:0 0 30px rgba(143,191,131,.12)} 50%{box-shadow:0 0 46px rgba(232,184,75,.22)} }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
+  .welcome h1 { font-family: var(--font-display); font-size: 27px; font-weight: 600; letter-spacing: .3px; }
+  .welcome p  { font-size: 14px; color: var(--sub); max-width: 320px; line-height: 1.5; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 22px; max-width: 480px; }
+  .chip {
+    padding: 9px 16px; border-radius: 20px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--sub); font-size: 13px; cursor: pointer;
+    transition: border-color .25s var(--ease-out), color .25s var(--ease-out), background .25s var(--ease-out), transform .25s var(--ease-spring), box-shadow .25s var(--ease-out);
+  }
+  .chip:hover { border-color: var(--accent); color: var(--text); background: var(--surface2); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+  .chip:active { transform: translateY(0) scale(.97); }
+
+  /* ── Messages ── */
+  .msg-row { display: flex; gap: 10px; margin: 12px 0; animation: fadeUp .4s var(--ease-out);
+    will-change: transform, opacity; content-visibility: auto; contain-intrinsic-size: auto 80px; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px) scale(.985)} to{opacity:1;transform:translateY(0) scale(1)} }
+  .msg-row.user { flex-direction: row-reverse; }
+  .bubble.bot { transition: min-height .2s var(--ease-out); }
+
+  .avatar {
+    width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; margin-top: 2px;
+    border: 1px solid var(--border-strong); background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    transition: transform .3s var(--ease-spring);
+  }
+  .msg-row:hover .avatar { transform: scale(1.05); }
+  .avatar.bot svg { width: 16px; height: 16px; }
+  .avatar.user { background: var(--user-bub); color: var(--user-text); font-weight: 600; font-size: 12px; border-color: transparent; }
+
+  .bot-col { display: flex; flex-direction: column; gap: 6px; max-width: 74%; }
+
+  .bubble {
+    max-width: 100%; padding: 12px 16px; border-radius: var(--radius-lg);
+    font-size: 14.5px; line-height: 1.65; word-wrap: break-word;
+    border: 2px solid var(--border); box-shadow: var(--shadow-sm);
+    transition: box-shadow .25s var(--ease-out);
+  }
+  .msg-row.user .bubble { max-width: 72%; }
+  .bubble.user { background: var(--user-bub); color: var(--user-text); border-bottom-right-radius: 4px; }
+  .bubble.bot  { background: var(--bot-bub); color: var(--text); border-bottom-left-radius: 4px;
+    border: 1px solid var(--border); }
+
+  /* ── Panneau de réflexion (thinking) ── */
+  .think-panel {
+    border: 1px dashed var(--border-strong); border-radius: var(--radius-md);
+    background: var(--think-bg); overflow: hidden;
+    transition: border-color .25s var(--ease-out);
+  }
+  .think-head {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+    font-size: 12px; color: var(--accent); cursor: pointer; user-select: none;
+    letter-spacing: .2px; font-weight: 500;
+    transition: color .2s var(--ease-out);
+  }
+  .think-head:hover { color: var(--accent2); }
+  .think-chevron {
+    width: 0; height: 0; border-style: solid; border-width: 4px 0 4px 6px;
+    border-color: transparent transparent transparent var(--sub);
+    transition: transform .25s var(--ease-spring); flex-shrink: 0;
+  }
+  .think-panel.open .think-chevron { transform: rotate(90deg); }
+  .think-body {
+    max-height: 0; overflow: hidden; transition: max-height .3s var(--ease-out);
+    padding: 0 14px; font-family: var(--mono); font-size: 12px; line-height: 1.6;
+    color: var(--sub); font-style: italic; white-space: pre-wrap;
+  }
+  .think-panel.open .think-body { max-height: 320px; overflow-y: auto; padding: 0 14px 12px; }
+
+  /* streaming cursor */
+  .cursor { display: inline-block; width: 2px; height: 14px; background: var(--accent2);
+    border-radius: 2px; margin-left: 2px; vertical-align: middle;
+    animation: blink .8s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.15} }
+
+  /* typing dots */
+  .typing { display: flex; align-items: center; gap: 5px; padding: 14px 18px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted);
+    animation: bounce 1.3s ease-in-out infinite; }
+  .dot:nth-child(2){ animation-delay:.2s }
+  .dot:nth-child(3){ animation-delay:.4s }
+  @keyframes bounce { 0%,80%,100%{transform:scale(1);opacity:.4} 40%{transform:scale(1.35);opacity:1} }
+
+  /* code blocks */
+  pre  { background: #0c0d0e; border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 12px 14px; margin: 8px 0; overflow-x: auto; }
+  pre::-webkit-scrollbar { height: 5px; }
+  pre::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  .code-copy-btn {
+    position: absolute; top: 8px; right: 8px; width: 26px; height: 26px;
+    border-radius: 7px; border: 1px solid var(--border); background: var(--surface2);
+    color: var(--sub); cursor: pointer; display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity .2s var(--ease-out), border-color .2s var(--ease-out), color .2s var(--ease-out), transform .2s var(--ease-spring);
+  }
+  pre:hover .code-copy-btn { opacity: 1; }
+  .code-copy-btn svg { width: 13px; height: 13px; }
+  .code-copy-btn:hover { border-color: var(--accent); color: var(--text); transform: scale(1.08); }
+  .code-copy-btn.copied { color: var(--accent); border-color: var(--accent); opacity: 1; }
+  .retry-btn {
+    margin-top: 8px; padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border-strong);
+    background: var(--surface2); color: var(--text); font-size: 12.5px; font-family: var(--font);
+    cursor: pointer; transition: all .25s var(--ease-out);
+  }
+  .retry-btn:hover { border-color: var(--danger); color: var(--danger); transform: translateY(-1px); }
+  .retry-btn:active { transform: translateY(0) scale(.97); }
+
+  /* ── Onboarding : demande du prénom à la première connexion ── */
+  .name-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.68); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    opacity: 0; pointer-events: none; transition: opacity .3s var(--ease-out); z-index: 60;
+  }
+  .name-overlay.open { opacity: 1; pointer-events: auto; }
+  .name-card {
+    width: 100%; max-width: 360px; background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 28px 24px;
+    text-align: center; transform: translateY(10px) scale(.97); opacity: 0;
+    transition: transform .38s var(--ease-spring), opacity .3s var(--ease-out);
+  }
+  .name-overlay.open .name-card { transform: translateY(0) scale(1); opacity: 1; }
+  .name-card .welcome-logo { margin: 0 auto 14px; width: 46px; height: 46px; }
+  .name-card .welcome-logo svg { width: 100%; height: 100%; }
+  .name-card h2 { font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: .3px; margin-bottom: 6px; }
+  .name-card p { font-size: 13px; color: var(--sub); margin-bottom: 18px; line-height: 1.5; }
+  .name-card input {
+    width: 100%; padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border);
+    background: var(--surface2); color: var(--text); font-family: var(--font); font-size: 14.5px;
+    outline: none; transition: border-color .25s var(--ease-out); text-align: center;
+  }
+  .name-card input:focus { border-color: var(--accent); }
+  .name-card .name-submit {
+    margin-top: 14px; width: 100%; padding: 11px 14px; border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong); background: var(--accent); color: #0c130c;
+    font-family: var(--font); font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: all .25s var(--ease-out);
+  }
+  .name-card .name-submit:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .name-card .name-submit:active { transform: translateY(0) scale(.97); }
+  .name-card .name-skip {
+    margin-top: 10px; background: none; border: none; color: var(--muted); font-size: 12px;
+    font-family: var(--font); cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+  }
+  .name-card .name-skip:hover { color: var(--sub); }
+  .offline-tag {
+    display: inline-block; margin-top: 8px; font-size: 11px; color: var(--muted);
+    font-style: italic;
+  }
+  .send-btn.morphing { animation: morphSwap .22s var(--ease-spring); }
+  @keyframes morphSwap { 0%{transform:scale(1) rotate(0)} 50%{transform:scale(.72) rotate(-40deg); opacity:.6} 100%{transform:scale(1) rotate(0); opacity:1} }
+  pre code { padding: 0; background: transparent; }
+  code { font-family: var(--mono); font-size: 12px; color: #d6dcd2; background: rgba(255,255,255,.06);
+    padding: 1px 5px; border-radius: 4px; }
+
+  /* markdown enrichi dans les bulles bot */
+  .bubble p { margin: 0 0 10px; }
+  .bubble p:last-child { margin-bottom: 0; }
+  .bubble ul, .bubble ol { margin: 4px 0 10px 22px; }
+  .bubble li { margin: 4px 0; }
+  .bubble li::marker { color: var(--accent); }
+  .bubble blockquote { border-left: 3px solid var(--border-strong); padding: 2px 0 2px 12px;
+    margin: 8px 0; color: var(--sub); }
+  .bubble h1, .bubble h2, .bubble h3, .bubble h4 { font-family: var(--font-display);
+    margin: 14px 0 8px; line-height: 1.3; }
+  .bubble h1:first-child, .bubble h2:first-child, .bubble h3:first-child,
+  .bubble h4:first-child { margin-top: 0; }
+  .bubble table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 13px;
+    display: block; overflow-x: auto; }
+  .bubble th, .bubble td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; }
+  .bubble th { background: var(--surface2); }
+  .bubble a { color: var(--accent2); text-decoration: underline; text-underline-offset: 2px; transition: opacity .2s; }
+  .bubble a:hover { opacity: .8; }
+  .bubble hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+  .bubble img { max-width: 100%; border-radius: var(--radius-sm); margin: 6px 0; }
+
+  /* KaTeX */
+  .katex { font-size: 1.05em; color: var(--text); }
+  .katex-display { margin: 10px 0; overflow-x: auto; overflow-y: hidden; padding-bottom: 4px; }
+  .katex-error { color: var(--danger); }
+
+  /* ── Images attachées (bulles) ── */
+  .bubble img.attached { max-width: 220px; max-height: 220px; object-fit: cover;
+    border-radius: var(--radius-sm); margin: 0 0 8px; display: block; cursor: zoom-in;
+    transition: opacity .2s var(--ease-out); }
+  .bubble img.attached:hover { opacity: .9; }
+  .bubble img.attached + img.attached { margin-top: -2px; }
+
+  .lightbox {
+    position: fixed; inset: 0; background: rgba(2,3,5,.88); backdrop-filter: blur(4px);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    opacity: 0; pointer-events: none; transition: opacity .25s var(--ease-out); z-index: 50;
+  }
+  .lightbox.open { opacity: 1; pointer-events: auto; }
+  .lightbox img { max-width: 100%; max-height: 100%; border-radius: var(--radius-md);
+    box-shadow: var(--shadow); transform: scale(.94); transition: transform .25s var(--ease-out); cursor: zoom-out; }
+  .lightbox.open img { transform: scale(1); }
+
+  /* ── Bottom bar ── */
+  .bottom { flex-shrink: 0; padding: 10px 16px calc(20px + env(safe-area-inset-bottom)); position: relative; }
+  .scroll-bottom-btn {
+    position: absolute; top: -46px; left: 50%; transform: translateX(-50%) translateY(8px) scale(.9);
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--sub); display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: var(--shadow-sm); opacity: 0; pointer-events: none;
+    transition: opacity .25s var(--ease-out), transform .25s var(--ease-spring);
+  }
+  .scroll-bottom-btn.visible { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0) scale(1); }
+  .scroll-bottom-btn:hover { border-color: var(--accent); color: var(--text); }
+  .scroll-bottom-btn svg { width: 15px; height: 15px; }
+  .input-wrap {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    padding: 12px 14px; box-shadow: var(--shadow-sm);
+    transition: border-color .3s var(--ease-out), box-shadow .3s var(--ease-out);
+  }
+  .input-wrap:focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 3px rgba(143,191,131,.1), var(--shadow-sm); }
+  .input-wrap.drag-over { border-color: var(--accent2); box-shadow: 0 0 0 3px rgba(232,184,75,.15), var(--shadow-sm); }
+
+  /* ── Aperçu des images à envoyer ── */
+  .image-preview-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .image-preview-row:empty { display: none; margin: 0; }
+  .image-thumb { position: relative; width: 54px; height: 54px; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border-strong); flex-shrink: 0; animation: fadeUp .25s var(--ease-out); }
+  .image-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .image-thumb .rm-thumb {
+    position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%;
+    background: rgba(10,12,13,.75); color: #fff; border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; font-size: 10px; line-height: 1;
+    transition: background .2s var(--ease-out), transform .2s var(--ease-spring);
+  }
+  .image-thumb .rm-thumb:hover { background: var(--danger); transform: scale(1.12); }
+
+  .input-row { display: flex; align-items: flex-end; gap: 10px; }
+  #msg {
+    flex: 1; background: transparent; border: none; outline: none; resize: none;
+    color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5;
+    max-height: 140px; overflow-y: auto; padding: 2px 0;
+  }
+  #msg::placeholder { color: var(--muted); }
+  #msg::-webkit-scrollbar { width: 3px; }
+  #msg::-webkit-scrollbar-thumb { background: var(--border); }
+
+  .send-btn {
+    width: 34px; height: 34px; border-radius: 50%; border: none; cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #12140f; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: opacity .25s var(--ease-out), transform .3s var(--ease-spring), background .3s var(--ease-out);
+    opacity: .35;
+  }
+  .send-btn svg { width: 15px; height: 15px; }
+  .send-btn.active { opacity: 1; }
+  .send-btn.active:hover { transform: scale(1.1) rotate(-4deg); }
+  .send-btn.active:active { transform: scale(.92); }
+  .send-btn.stop-mode { background: var(--surface2); border: 1px solid var(--border-strong);
+    opacity: 1; color: var(--danger); }
+
+  .tools { display: flex; align-items: center; gap: 6px; margin-top: 10px; position: relative; }
+  .tool-btn {
+    padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border);
+    background: transparent; color: var(--sub); font-size: 12px; cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    transition: border-color .25s var(--ease-out), color .25s var(--ease-out), background .25s var(--ease-out), transform .2s var(--ease-spring);
+    font-family: var(--font);
+  }
+  .tool-btn svg { width: 13px; height: 13px; }
+  .tool-btn:hover { border-color: var(--accent); color: var(--text); background: var(--surface2); transform: translateY(-1px); }
+  .tool-btn.on    { background: var(--accent); border-color: var(--accent); color: #12140f; font-weight: 600; }
+  .tool-btn.active-menu { border-color: var(--accent2); color: var(--text); background: var(--surface2); }
+  .tool-btn .chev { width: 9px; height: 9px; margin-left: -2px; transition: transform .25s var(--ease-out); opacity: .7; }
+  .tool-btn.active-menu .chev { transform: rotate(180deg); }
+  .tool-sep { flex: 1; }
+
+  /* ── Menu de suggestions "Expert" ── */
+  .expert-menu {
+    position: absolute; bottom: calc(100% + 10px); left: 0; width: min(300px, 86vw);
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+    box-shadow: var(--shadow); padding: 7px; z-index: 20;
+    opacity: 0; transform: translateY(8px) scale(.97); pointer-events: none;
+    transform-origin: bottom left;
+    transition: opacity .22s var(--ease-out), transform .22s var(--ease-spring);
+  }
+  .expert-menu.open { opacity: 1; transform: translateY(0) scale(1); pointer-events: auto; }
+  .expert-menu-label { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted);
+    padding: 6px 9px 4px; }
+  .expert-menu-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 9px 9px; border-radius: var(--radius-sm); border: none; background: transparent;
+    color: var(--sub); font-size: 13px; font-family: var(--font); cursor: pointer;
+    transition: background .18s var(--ease-out), color .18s var(--ease-out), transform .18s var(--ease-out);
+  }
+  .expert-menu-item:hover { background: var(--surface2); color: var(--text); transform: translateX(2px); }
+  .expert-menu-item .emi-icon { font-size: 15px; flex-shrink: 0; width: 18px; text-align: center; }
+
+  .model-badge { font-size: 11px; color: var(--muted); text-align: center; margin-top: 8px; letter-spacing: .2px; }
+
+  .glow {
+    position: fixed; width: 420px; height: 420px; border-radius: 50%; pointer-events: none;
+    filter: blur(110px); opacity: .05; z-index: 0;
+    background: radial-gradient(circle, var(--accent2), transparent);
+    top: 18%; left: 50%; transform: translateX(-50%);
+    animation: drift 10s ease-in-out infinite alternate;
+  }
+  @keyframes drift { from{transform:translateX(-55%) scale(1)} to{transform:translateX(-45%) scale(1.12)} }
+  .glow2 {
+    position: fixed; width: 480px; height: 480px; border-radius: 50%; pointer-events: none;
+    filter: blur(130px); opacity: .1; z-index: 0;
+    background: radial-gradient(circle, var(--bg-deep), transparent);
+    bottom: -12%; left: 50%; transform: translateX(-50%);
+    animation: drift2 13s ease-in-out infinite alternate;
+  }
+  @keyframes drift2 { from{transform:translateX(-58%) scale(1)} to{transform:translateX(-42%) scale(1.15)} }
+
+  .topbar-icon:focus-visible, .tool-btn:focus-visible, .chip:focus-visible,
+  .send-btn:focus-visible, .menu-close:focus-visible, .menu-new:focus-visible,
+  .menu-item:focus-visible, #msg:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="glow"></div>
+<div class="glow2"></div>
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <img id="lightboxImg" src="" alt="">
+</div>
+<div class="menu-overlay" id="menuOverlay" onclick="closeMenu()"></div>
+<div class="menu-panel" id="menuPanel">
+  <div class="menu-head">
+    <span>Historique</span>
+    <button class="menu-close" onclick="closeMenu()" aria-label="Fermer l'historique">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>
+    </button>
+  </div>
+  <button class="menu-new" onclick="startNewConversation()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Nouvelle conversation
+  </button>
+  <div class="menu-list" id="menuList"></div>
+</div>
+
+<div class="name-overlay" id="nameOverlay" role="dialog" aria-modal="true" aria-labelledby="nameCardTitle">
+  <div class="name-card">
+    <div class="welcome-logo">
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 3c-3.5 0-6 2.7-6 6.2 0 2 .9 3.5 2 5-1 .6-2 1.8-2 3.3 0 1.9 1.6 3.5 3.6 3.5.9 0 1.7-.3 2.4-.9.7.6 1.5.9 2.4.9 2 0 3.6-1.6 3.6-3.5 0-1.5-1-2.7-2-3.3 1.1-1.5 2-3 2-5C18 5.7 15.5 3 12 3z" stroke="#8fbf83" stroke-width="1.3"/>
+        <circle cx="9.3" cy="9.5" r="1.4" fill="#8fbf83"/>
+        <circle cx="14.7" cy="9.5" r="1.4" fill="#e8b84b"/>
+        <path d="M12 12.5l-1.1 2h2.2l-1.1-2z" fill="#8fbf83"/>
+      </svg>
+    </div>
+    <h2 id="nameCardTitle">Bienvenue sur Aura 👋</h2>
+    <p>Comment tu t'appelles ? Ça me permet de personnaliser un peu nos échanges.</p>
+    <input type="text" id="nameInput" placeholder="Ton prénom…" maxlength="30" autocomplete="given-name" onkeydown="if(event.key==='Enter'){event.preventDefault();submitUserName();}">
+    <button class="name-submit" type="button" onclick="submitUserName()">Continuer</button>
+    <button class="name-skip" type="button" onclick="submitUserName(true)">Passer cette étape</button>
+  </div>
+</div>
+
+<div class="app">
+
+  <div class="topbar">
+    <div class="topbar-icon" title="Historique" onclick="openMenu()" role="button" tabindex="0" aria-label="Ouvrir l'historique" onkeydown="if(event.key==='Enter')openMenu()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+    </div>
+    <div class="topbar-title"><span class="status-dot"></span>Aura-omni</div>
+    <div class="topbar-icon" title="Nouvelle conversation" onclick="startNewConversation()" role="button" tabindex="0" aria-label="Nouvelle conversation" onkeydown="if(event.key==='Enter')startNewConversation()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    </div>
+  </div>
+  <div class="meander"></div>
+
+  <div class="chat" id="chat" onscroll="handleChatScroll()">
+    <div class="welcome" id="welcome">
+      <div class="welcome-logo">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 3c-3.5 0-6 2.7-6 6.2 0 2 .9 3.5 2 5-1 .6-2 1.8-2 3.3 0 1.9 1.6 3.5 3.6 3.5.9 0 1.7-.3 2.4-.9.7.6 1.5.9 2.4.9 2 0 3.6-1.6 3.6-3.5 0-1.5-1-2.7-2-3.3 1.1-1.5 2-3 2-5C18 5.7 15.5 3 12 3z" stroke="#8fbf83" stroke-width="1.3"/>
+          <circle cx="9.3" cy="9.5" r="1.4" fill="#8fbf83"/>
+          <circle cx="14.7" cy="9.5" r="1.4" fill="#e8b84b"/>
+          <path d="M12 12.5l-1.1 2h2.2l-1.1-2z" fill="#8fbf83"/>
+        </svg>
+      </div>
+      <h1 id="welcomeTitle">Comment puis-je vous aider ? 😊</h1>
+      <p>Aura peut faire des erreurs</p>
+      <div class="chips">
+       </div>
+      </div>
+  </div>
+
+  <div class="bottom">
+    <button class="scroll-bottom-btn" id="scrollBottomBtn" onclick="scrollDown(true)" aria-label="Revenir en bas">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+    <div class="input-wrap" id="inputWrap"
+      ondragover="event.preventDefault(); inputWrap.classList.add('drag-over')"
+      ondragleave="inputWrap.classList.remove('drag-over')"
+      ondrop="handleImageDrop(event)">
+      <div class="image-preview-row" id="imagePreviewRow"></div>
+      <div class="input-row">
+        <input type="file" id="imageInput" accept="image/*" multiple hidden onchange="handleImageSelect(event)">
+        <textarea id="msg" rows="1" placeholder="Message Aura…" oninput="autoResize(this);toggleSend()"
+          onkeydown="handleKey(event)" onpaste="handlePaste(event)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()" aria-label="Envoyer le message">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>
+        </button>
+      </div>
+      <div class="tools">
+        <button class="tool-btn" id="thinkBtn" onclick="toggle('think')" aria-label="Activer le mode réflexion">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/></svg>
+          Smart
+        </button>
+        <button class="tool-btn" id="expertBtn" onclick="toggleExpertMenu(event)" aria-haspopup="true" aria-expanded="false" aria-label="Afficher les suggestions expert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4L12 2z"/></svg>
+          Expert
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <button class="tool-btn" id="imageBtn" onclick="document.getElementById('imageInput').click()" aria-label="Joindre une image">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          Image
+        </button>
+        <div class="tool-sep"></div>
+        <div class="expert-menu" id="expertMenu" role="menu">
+          <div class="expert-menu-label">Suggestions expert</div>
+          <button class="expert-menu-item" role="menuitem" onclick="expertPrompt('Aide-moi à rédiger un CV professionnel. Voici mon profil : ')"><span class="emi-icon">📄</span>Faire un CV</button>
+          <button class="expert-menu-item" role="menuitem" onclick="expertPrompt('Rédige une lettre de motivation pour le poste suivant : ')"><span class="emi-icon">✉️</span>Lettre de motivation</button>
+          <button class="expert-menu-item" role="menuitem" onclick="expertPrompt('Relis et corrige ce code, explique les problèmes trouvés :\n\n')"><span class="emi-icon">💻</span>Revoir mon code</button>
+          <button class="expert-menu-item" role="menuitem" onclick="expertPrompt('Fais-moi une fiche de révision claire sur ce sujet: ')"><span class="emi-icon">📶</span>Fiche de révision </button>
+          <button class="expert-menu-item" role="menuitem" onclick="expertPrompt('Résume ce texte de façon claire et structurée :\n\n')"><span class="emi-icon">📝</span>Résumer un texte</button>
+          <button class="expert-menu-item" role="menuitem" onclick="expertPrompt('Explique-moi ce concept étape par étape avec un exemple : ')"><span class="emi-icon">🧠</span>Expliquer un concept</button>
+        </div>
+      </div>
+    </div>
+    <div class="model-badge">Aura powered by Sanogo. All right reserved copyright 2026</div>
+    
+    
+  </div>
+
+</div>
+
+<script>
+const chat = document.getElementById('chat');
+
+// ── Adresse du serveur Flask (le modèle) ──
+// En local (Flask sert aussi la page) : laisser vide, '' → chemins relatifs comme avant.
+// Depuis GitHub Pages (fichiers statiques uniquement, pas de Python) : mets ici
+// l'URL publique de ton serveur (VPS, tunnel...), SANS slash final.
+// Exemple : const API_BASE = 'https://api.tondomaine.fr';
+const API_BASE = '';
+const msgEl = document.getElementById('msg');
+const lightboxEl = document.getElementById('lightbox');
+const lightboxImgEl = document.getElementById('lightboxImg');
+const inputWrapEl = document.getElementById('inputWrap');
+const imagePreviewRowEl = document.getElementById('imagePreviewRow');
+const sendBtnEl = document.getElementById('sendBtn');
+const thinkBtnEl = document.getElementById('thinkBtn');
+const expertBtnEl = document.getElementById('expertBtn');
+const expertMenuEl = document.getElementById('expertMenu');
+const menuOverlayEl = document.getElementById('menuOverlay');
+const menuPanelEl = document.getElementById('menuPanel');
+const menuListEl = document.getElementById('menuList');
+const scrollBottomBtnEl = document.getElementById('scrollBottomBtn');
+let thinking = false, streaming = false, stopRequested = false;
+let currentConversationId = null;
+let activeReader = null;
+let activeAbortController = null;
+let attachedImages = []; // data-URLs en attente d'envoi
+let lastFailedMessage = null;
+
+// ── Prénom de l'utilisateur (mémorisé en local, demandé à la 1ère connexion) ──
+const NAME_STORAGE_KEY = 'aura_user_name';
+let userName = (localStorage.getItem(NAME_STORAGE_KEY) || '').trim() || null;
+const nameOverlayEl = document.getElementById('nameOverlay');
+const nameInputEl = document.getElementById('nameInput');
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+
+// ── Salutations avec prénom ──
+const GREETINGS_WITH_NAME = [
+  'On y va {name} ! 😊🚀',
+  'Content de te revoir, {name} ! 🥰👋',
+  'Prêt(e), {name} ? Allons-y ! 💪🔥',
+  'Salut {name}, qu\'est-ce qu\'on fait aujourd\'hui ? 🌟🎯',
+  
+];
+
+// ── Salutations sans prénom ──
+const GREETINGS_NO_NAME = [
+  'Comment puis-je vous aider ? 😊💬',
+  'Je vous écoute ! 👂✨',
+  ];
+function buildGreeting() {
+  return userName ? pick(GREETINGS_WITH_NAME).replace('{name}', userName) : pick(GREETINGS_NO_NAME);
+}
+function buildWelcomeHTML() {
+  return `<div class="welcome" id="welcome">
+  <div class="welcome-logo">${OWL_SVG}</div>
+  <h1>${escapeHTML(buildGreeting())}</h1>
+  <div class="chips">
+      </div>
+      </div>`;
+}
+function refreshWelcomeIfShown() {
+  if (document.getElementById('welcome')) chat.innerHTML = buildWelcomeHTML();
+}
+function openNameOverlay() {
+  nameOverlayEl.classList.add('open');
+  setTimeout(() => nameInputEl.focus(), 350);
+}
+function closeNameOverlay() { nameOverlayEl.classList.remove('open'); }
+function submitUserName(skipped) {
+  const val = (nameInputEl.value || '').trim();
+  if (!skipped && val) {
+    userName = val.slice(0, 30);
+    localStorage.setItem(NAME_STORAGE_KEY, userName);
+  }
+  closeNameOverlay();
+  refreshWelcomeIfShown();
+}
+
+function handleImageSelect(e) {
+  handleImageFiles(e.target.files);
+  e.target.value = '';
+}
+function openLightbox(src) {
+  lightboxImgEl.src = src;
+  lightboxEl.classList.add('open');
+}
+function closeLightbox() {
+  lightboxEl.classList.remove('open');
+}
+function handlePaste(e) {
+  const items = Array.from(e.clipboardData?.items || []);
+  const imageFiles = items.filter(it => it.type.startsWith('image/')).map(it => it.getAsFile());
+  if (imageFiles.length) { e.preventDefault(); handleImageFiles(imageFiles); }
+}
+function handleImageDrop(e) {
+  e.preventDefault();
+  inputWrapEl.classList.remove('drag-over');
+  handleImageFiles(e.dataTransfer?.files);
+}
+function handleImageFiles(fileList) {
+  const files = Array.from(fileList || []);
+  for (const f of files) {
+    if (!f.type.startsWith('image/')) continue;
+    const reader = new FileReader();
+    reader.onload = () => {
+      attachedImages.push(reader.result);
+      renderImagePreviews();
+      toggleSend();
+    };
+    reader.readAsDataURL(f);
+  }
+}
+function removeAttachedImage(idx) {
+  attachedImages.splice(idx, 1);
+  renderImagePreviews();
+  toggleSend();
+}
+function renderImagePreviews() {
+  const row = imagePreviewRowEl;
+  row.innerHTML = '';
+  attachedImages.forEach((src, idx) => {
+    const thumb = document.createElement('div');
+    thumb.className = 'image-thumb';
+    const img = document.createElement('img');
+    img.src = src;
+    const rm = document.createElement('button');
+    rm.className = 'rm-thumb';
+    rm.textContent = '✕';
+    rm.onclick = () => removeAttachedImage(idx);
+    thumb.appendChild(img); thumb.appendChild(rm);
+    row.appendChild(thumb);
+  });
+}
+
+const ICON_SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>';
+const ICON_STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
+const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+const OWL_SVG = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 3c-3.5 0-6 2.7-6 6.2 0 2 .9 3.5 2 5-1 .6-2 1.8-2 3.3 0 1.9 1.6 3.5 3.6 3.5.9 0 1.7-.3 2.4-.9.7.6 1.5.9 2.4.9 2 0 3.6-1.6 3.6-3.5 0-1.5-1-2.7-2-3.3 1.1-1.5 2-3 2-5C18 5.7 15.5 3 12 3z" stroke="#8fbf83" stroke-width="1.3"/><circle cx="9.3" cy="9.5" r="1.4" fill="#8fbf83"/><circle cx="14.7" cy="9.5" r="1.4" fill="#e8b84b"/><path d="M12 12.5l-1.1 2h2.2l-1.1-2z" fill="#8fbf83"/></svg>';
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+}
+function toggleSend() {
+  if (streaming) return;
+  const btn = sendBtnEl;
+  btn.classList.toggle('active', msgEl.value.trim().length > 0 || attachedImages.length > 0);
+}
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+function suggest(text) {
+  msgEl.value = text; autoResize(msgEl); toggleSend(); sendMessage();
+}
+function toggle(name) {
+  if (name === 'think') {
+    thinking = !thinking;
+    thinkBtnEl.classList.toggle('on', thinking);
+  }
+}
+
+// ── Menu de suggestions "Expert" ──
+function toggleExpertMenu(e) {
+  if (e) e.stopPropagation();
+  const open = expertMenuEl.classList.toggle('open');
+  expertBtnEl.classList.toggle('active-menu', open);
+  expertBtnEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+function closeExpertMenu() {
+  expertMenuEl.classList.remove('open');
+  expertBtnEl.classList.remove('active-menu');
+  expertBtnEl.setAttribute('aria-expanded', 'false');
+}
+function expertPrompt(text) {
+  msgEl.value = text;
+  autoResize(msgEl);
+  toggleSend();
+  closeExpertMenu();
+  msgEl.focus();
+  msgEl.selectionStart = msgEl.selectionEnd = msgEl.value.length;
+}
+document.addEventListener('click', (e) => {
+  if (expertMenuEl.classList.contains('open') && !expertMenuEl.contains(e.target) && e.target !== expertBtnEl && !expertBtnEl.contains(e.target)) {
+    closeExpertMenu();
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && expertMenuEl.classList.contains('open')) closeExpertMenu();
+});
+
+// ── Mode bouton envoyer / arrêter ──
+function setSendMode(mode) {
+  const btn = sendBtnEl;
+  btn.classList.add('morphing');
+  setTimeout(() => btn.classList.remove('morphing'), 220);
+  if (mode === 'stop') {
+    btn.classList.add('stop-mode', 'active');
+    btn.innerHTML = ICON_STOP;
+    btn.onclick = () => stopGeneration();
+    btn.setAttribute('aria-label', 'Arrêter la génération');
+  } else {
+    btn.classList.remove('stop-mode');
+    btn.innerHTML = ICON_SEND;
+    btn.onclick = () => sendMessage();
+    btn.setAttribute('aria-label', 'Envoyer le message');
+    toggleSend();
+  }
+}
+async function stopGeneration() {
+  stopRequested = true;
+  if (ENGINE_LOCAL) { if (LOCAL.stopper) { try { LOCAL.stopper.interrupt(); } catch (e) {} } }
+  else { try { await fetch(API_BASE + '/stop', { method: 'POST' }); } catch (e) {} }
+  if (activeReader) { try { await activeReader.cancel(); } catch (e) {} }
+  if (activeAbortController) { try { activeAbortController.abort(); } catch (e) {} }
+}
+
+// ── Menu / historique ──
+function openMenu() {
+  menuOverlayEl.classList.add('open');
+  menuPanelEl.classList.add('open');
+  menuPanelEl.setAttribute('aria-modal', 'true');
+  loadConversationList();
+}
+function closeMenu() {
+  menuOverlayEl.classList.remove('open');
+  menuPanelEl.classList.remove('open');
+  menuPanelEl.removeAttribute('aria-modal');
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (lightboxEl.classList.contains('open')) closeLightbox();
+  else if (menuPanelEl.classList.contains('open')) closeMenu();
+});
+async function loadConversationList() {
+  const list = menuListEl;
+  try {
+    const data = ENGINE_LOCAL ? { conversations: localListConvs() } : await (await fetch(API_BASE + '/conversations')).json();
+    list.innerHTML = '';
+    if (!data.conversations.length) {
+      list.innerHTML = '<div class="menu-empty">Aucune conversation</div>';
+      return;
+    }
+    for (const c of data.conversations) {
+      const item = document.createElement('div');
+      item.className = 'menu-item' + (c.id === currentConversationId ? ' active' : '');
+      const title = document.createElement('span');
+      title.className = 'menu-item-title';
+      title.textContent = c.title;
+      title.onclick = () => loadConversation(c.id);
+      const del = document.createElement('button');
+      del.className = 'menu-item-del';
+      del.innerHTML = ICON_TRASH;
+      del.title = 'Supprimer';
+      del.onclick = (e) => { e.stopPropagation(); deleteConversation(c.id); };
+      item.appendChild(title);
+      item.appendChild(del);
+      list.appendChild(item);
+    }
+  } catch (e) {
+    list.innerHTML = '<div class="menu-empty">Erreur de chargement</div>';
+  }
+}
+async function loadConversation(id) {
+  try {
+    let conv;
+    if (ENGINE_LOCAL) { conv = localStoreRead()[id]; if (!conv) return; }
+    else {
+      const res = await fetch(API_BASE + '/conversations/' + id);
+      if (!res.ok) return;
+      conv = await res.json();
+    }
+    currentConversationId = conv.id;
+    chat.innerHTML = '';
+    if (!conv.messages.length) {
+      chat.innerHTML = buildWelcomeHTML();
+    } else {
+      for (const m of conv.messages) {
+        if (m.role === 'user') {
+          const imgs = (m.images || []).map(f => API_BASE + '/uploads/' + f);
+          addUserBubble(m.content, imgs);
+        }
+        else { const { bub } = startBotMessage(); bub.innerHTML = renderMarkdown(m.content); renderMath(bub); }
+      }
+    }
+    closeMenu();
+    scrollDown(true);
+  } catch (e) {}
+}
+async function deleteConversation(id) {
+  if (ENGINE_LOCAL) { const st = localStoreRead(); delete st[id]; localStoreWrite(st); }
+  else { try { await fetch(API_BASE + '/conversations/' + id, { method: 'DELETE' }); } catch (e) {} }
+  if (id === currentConversationId) {
+    currentConversationId = null;
+    chat.innerHTML = buildWelcomeHTML();
+  }
+  loadConversationList();
+}
+function startNewConversation() {
+  currentConversationId = null;
+  chat.innerHTML = buildWelcomeHTML();
+  closeMenu();
+}
+
+function addUserBubble(text, images) {
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.remove();
+  const row = document.createElement('div');
+  row.className = 'msg-row user';
+  const av = document.createElement('div');
+  av.className = 'avatar user'; av.textContent = '';
+  const bub = document.createElement('div');
+  bub.className = 'bubble user';
+  let html = '';
+  for (const src of (images || [])) html += `<img class="attached" src="${src}" loading="lazy" decoding="async" onclick="openLightbox('${src}')">`;
+  html += escapeHTML(text || '');
+  bub.innerHTML = html;
+  row.appendChild(av); row.appendChild(bub);
+  chat.appendChild(row);
+  scrollDown(true);
+}
+
+function startBotMessage() {
+  const row = document.createElement('div');
+  row.className = 'msg-row bot';
+  const av = document.createElement('div');
+  av.className = 'avatar bot'; av.innerHTML = OWL_SVG;
+
+  const col = document.createElement('div');
+  col.className = 'bot-col';
+
+  const thinkPanel = document.createElement('div');
+  thinkPanel.className = 'think-panel';
+  thinkPanel.style.display = 'none';
+  thinkPanel.innerHTML = `<div class="think-head" onclick="this.parentElement.classList.toggle('open')">
+      <span class="think-chevron"></span><span class="think-label">Réflexion</span>
+    </div><div class="think-body"></div>`;
+
+  const bub = document.createElement('div');
+  bub.className = 'bubble bot';
+
+  col.appendChild(thinkPanel);
+  col.appendChild(bub);
+  row.appendChild(av);
+  row.appendChild(col);
+  chat.appendChild(row);
+  scrollDown();
+  return { thinkPanel, thinkBody: thinkPanel.querySelector('.think-body'),
+           thinkLabel: thinkPanel.querySelector('.think-label'), bub };
+}
+
+function escapeHTML(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+function scrollDown(force) {
+  if (force || isNearBottom()) chat.scrollTop = chat.scrollHeight;
+  updateScrollBottomBtn();
+}
+function isNearBottom() {
+  return chat.scrollHeight - chat.scrollTop - chat.clientHeight < 120;
+}
+function handleChatScroll() { updateScrollBottomBtn(); }
+function updateScrollBottomBtn() {
+  const btn = scrollBottomBtnEl;
+  if (!btn) return;
+  btn.classList.toggle('visible', !isNearBottom());
+}
+
+function showTyping() {
+  const row = document.createElement('div');
+  row.className = 'msg-row bot'; row.id = 'typing-row';
+  const av = document.createElement('div');
+  av.className = 'avatar bot'; av.innerHTML = OWL_SVG;
+  const bub = document.createElement('div');
+  bub.className = 'bubble bot';
+  bub.innerHTML = '<div class="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>';
+  row.appendChild(av); row.appendChild(bub);
+  chat.appendChild(row);
+  scrollDown();
+}
+function hideTyping() {
+  const t = document.getElementById('typing-row');
+  if (t) t.remove();
+}
+
+
+// ── Réponses locales de secours ──
+// Quand le serveur (le modèle local) est injoignable, Aura essaie quand même
+// de répondre aux questions simples au lieu d'afficher juste un message d'erreur.
+
+
+const OFFLINE_UNKNOWN = [
+  "Je n'arrive pas à joindre le modèle pour le moment, {name}. Réessaie dans un instant 🙏",
+  "Désolé {name}, je ne peux pas répondre à ça sans le modèle. Réessaie dans un moment 😓",
+  "Le modèle est indisponible pour l'instant. Réessaie bientôt 🔌",
+];
+function fillName(str) {
+  return userName ? str.replace(/\{name\}/g, userName) : str.replace(/,?\s*\{name\}/g, '');
+}
+function offlineRespond(text) {
+  const t = text || '';
+  const mathMatch = t.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*([+\-*/x×])\s*(-?\d+(?:[.,]\d+)?)\s*\??\s*$/);
+  if (mathMatch) {
+    const a = parseFloat(mathMatch[1].replace(',', '.'));
+    const op = mathMatch[2] === 'x' || mathMatch[2] === '×' ? '*' : mathMatch[2];
+    const b = parseFloat(mathMatch[3].replace(',', '.'));
+    let result;
+    if (op === '+') result = a + b;
+    else if (op === '-') result = a - b;
+    else if (op === '*') result = a * b;
+    else if (op === '/') result = b !== 0 ? a / b : null;
+    if (result !== null && result !== undefined && !Number.isNaN(result)) {
+      return `${Math.round(result * 1000) / 1000}`;
+    }
+  }
+  return fillName(pick(OFFLINE_UNKNOWN)); // rien de pertinent à répondre hors-ligne
+}
+
+// ── Moteur local : Qwen3.5 0.8B dans le navigateur (WebGPU, q4f16) ──
+// 'webgpu' : le modèle tourne dans le navigateur (GPU), le serveur Node ne fait que servir la page.
+// 'server' : le modèle tourne côté serveur (server.js sans --static, sur CPU).
+const ENGINE = 'webgpu';
+const ENGINE_LOCAL = ENGINE === 'webgpu';
+
+// Transformers.js v4 est nécessaire pour les classes Qwen3_5*.
+const TJS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1';
+const LOCAL_MODEL_ID = 'onnx-community/Qwen3.5-0.8B-ONNX-OPT';
+const LOCAL_DTYPE = { embed_tokens: 'q4f16', decoder_model_merged: 'q4f16', vision_encoder: 'fp16' };
+const LOCAL_MAX_IMG = 800;       // côté max des images envoyées au modèle (px)
+const LOCAL_MAX_HISTORY = 12;    // nombre de messages d'historique renvoyés au modèle
+const LOCAL_STORE_KEY = 'aura_local_convs';
+
+const LOCAL = { tjs: null, processor: null, model: null, loading: null, stopper: null };
+
+function localSystem() {
+  return "Tu es Aura, un assistant IA créé par Sanogo, qui tourne localement dans le navigateur de l'utilisateur. "
+    + "Réponds de façon claire et utile, en français sauf si l'utilisateur écrit dans une autre langue. "
+    + "Utilise le Markdown, et LaTeX avec $...$ pour les formules."
+    + (userName ? " Le prénom de l'utilisateur est " + userName + "." : '');
+}
+
+// ── Historique local (localStorage) ──
+function localStoreRead() {
+  try { return JSON.parse(localStorage.getItem(LOCAL_STORE_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function localStoreWrite(o) {
+  try { localStorage.setItem(LOCAL_STORE_KEY, JSON.stringify(o)); } catch (e) {}
+}
+function localNewId() { return 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function localListConvs() {
+  return Object.values(localStoreRead())
+    .sort((a, b) => (b.updated || 0) - (a.updated || 0))
+    .map(c => ({ id: c.id, title: c.title }));
+}
+
+// ── Chargement du modèle (une seule fois, mis en cache par le navigateur) ──
+async function localLoad() {
+  if (LOCAL.model) return;
+  if (LOCAL.loading) return LOCAL.loading;
+  const badge = document.querySelector('.model-badge');
+  const original = badge ? badge.textContent : '';
+  const files = {};
+  const onProgress = (e) => {
+    if (!badge || e.status !== 'progress' || !e.file) return;
+    files[e.file] = { loaded: e.loaded || 0, total: e.total || 0 };
+    let l = 0, t = 0;
+    for (const k in files) { l += files[k].loaded; t += files[k].total; }
+    if (t) badge.textContent = 'Chargement du modèle… ' + Math.round(100 * l / t) + ' % (' + Math.round(l / 1e6) + ' / ' + Math.round(t / 1e6) + ' Mo)';
+  };
+  LOCAL.loading = (async () => {
+    try {
+      if (badge) badge.textContent = 'Chargement du modèle…';
+      // WebGPU n'existe que sur http://localhost ou https:// (pas sur http://192.168.x.x).
+      if (!('gpu' in navigator)) {
+        throw new Error("WebGPU indisponible. Ouvre la page via http://localhost:PORT dans Chrome ou Edge récent (pas par une adresse IP, pas en file://).");
+      }
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) throw new Error("Aucun GPU WebGPU trouvé. Active l'accélération matérielle dans le navigateur (chrome://gpu pour vérifier).");
+      const hasF16 = adapter.features.has('shader-f16');
+      let dtype = LOCAL_DTYPE;
+      if (!hasF16) {
+        console.warn('shader-f16 absent : repli sur q4 (fp32 pour la vision).');
+        dtype = { embed_tokens: 'q4', decoder_model_merged: 'q4', vision_encoder: 'fp32' };
+      }
+      const tjs = await import(TJS_URL);
+      if (!tjs.Qwen3_5ForConditionalGeneration) throw new Error('Cette version de Transformers.js ne contient pas Qwen3_5ForConditionalGeneration.');
+      // Modèle déjà présent dans models/ (servi par Node sur /models/) : aucun téléchargement.
+      let haveLocal = false;
+      const modelsBase = new URL('models/', location.href).href;   // relatif : marche sur localhost ET sur GitHub Pages (/repo/)
+      try { haveLocal = (await fetch(modelsBase + LOCAL_MODEL_ID + '/config.json')).ok; } catch (e) {}
+      tjs.env.allowLocalModels = true;
+      tjs.env.localModelPath = modelsBase;
+      tjs.env.allowRemoteModels = !haveLocal;   // sinon : téléchargement depuis Hugging Face
+      tjs.env.useBrowserCache = !haveLocal;     // évite de copier 0,7 Go dans le cache du navigateur
+      console.log(haveLocal ? 'Modèle chargé depuis models/ (local)' : 'Modèle absent de models/ : téléchargement depuis Hugging Face');
+      LOCAL.processor = await tjs.AutoProcessor.from_pretrained(LOCAL_MODEL_ID, { progress_callback: onProgress });
+      LOCAL.model = await tjs.Qwen3_5ForConditionalGeneration.from_pretrained(LOCAL_MODEL_ID, {
+        device: 'webgpu', dtype, progress_callback: onProgress,
+      });
+      LOCAL.tjs = tjs;
+      console.log('Modèle local prêt :', LOCAL_MODEL_ID, JSON.stringify(dtype));
+    } finally {
+      if (badge) badge.textContent = original;
+      LOCAL.loading = null;
+    }
+  })();
+  return LOCAL.loading;
+}
+
+// data-URL → RawImage, réduite pour limiter le nombre de tokens visuels
+function localImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, LOCAL_MAX_IMG / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k));
+      c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      resolve(LOCAL.tjs.RawImage.fromCanvas(c));
+    };
+    img.onerror = () => reject(new Error('Image illisible'));
+    img.src = src;
+  });
+}
+
+// Sépare le flux en « réflexion » (jusqu'à </think>) et « réponse ».
+// Avec enable_thinking, le gabarit de Qwen3.5 ouvre déjà <think> dans le prompt.
+function makeThinkSplitter(startInThink, onThink, onContent) {
+  const OPEN = '<think>', CLOSE = '</think>';
+  let mode = startInThink ? 'think' : 'content';
+  let buf = '', started = false;
+  function holdLen(s, tag) {
+    const max = Math.min(s.length, tag.length - 1);
+    for (let k = max; k > 0; k--) if (tag.startsWith(s.slice(s.length - k))) return k;
+    return 0;
+  }
+  function pump(final) {
+    for (;;) {
+      if (mode === 'think') {
+        if (!started) {
+          const t = buf.replace(/^\s+/, '');
+          if (!final && t.length < OPEN.length && OPEN.startsWith(t)) return;
+          if (t.startsWith(OPEN)) buf = t.slice(OPEN.length).replace(/^\n/, '');
+          started = true;
+        }
+        const i = buf.indexOf(CLOSE);
+        if (i >= 0) {
+          if (i > 0) onThink(buf.slice(0, i));
+          buf = buf.slice(i + CLOSE.length).replace(/^\s+/, '');
+          mode = 'content';
+          continue;
+        }
+        const keep = final ? 0 : holdLen(buf, CLOSE);
+        if (buf.length > keep) { onThink(buf.slice(0, buf.length - keep)); buf = buf.slice(buf.length - keep); }
+        return;
+      }
+      if (buf) { onContent(buf); buf = ''; }
+      return;
+    }
+  }
+  return { feed(c) { buf += c; pump(false); }, flush() { pump(true); } };
+}
+
+// Renvoie un objet « façon Response » dont le corps émet les mêmes lignes SSE
+// que le serveur Flask : sendMessage() n'a donc presque rien à changer.
+async function localFetch(text, images, think, signal) {
+  await localLoad();
+  if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+
+  let id = currentConversationId;
+  const store0 = localStoreRead();
+  if (!id || !store0[id]) id = localNewId();
+  const prior = ((store0[id] && store0[id].messages) || []).slice(-LOCAL_MAX_HISTORY);
+
+  const enc = new TextEncoder();
+  const stopper = new LOCAL.tjs.InterruptableStoppingCriteria();
+  LOCAL.stopper = stopper;
+  const interrupt = () => { try { stopper.interrupt(); } catch (e) {} };
+  if (signal) signal.addEventListener('abort', interrupt, { once: true });
+
+  const body = new ReadableStream({
+    async start(controller) {
+      const send = (o) => { try { controller.enqueue(enc.encode('data: ' + JSON.stringify(o) + '\n')); } catch (e) {} };
+      send({ type: 'meta', conversation_id: id });
+      let answer = '';
+      try {
+        const msgs = [{ role: 'system', content: [{ type: 'text', text: localSystem() }] }];
+        for (const m of prior) msgs.push({ role: m.role, content: [{ type: 'text', text: m.content }] });
+        const content = images.map(() => ({ type: 'image' }));
+        content.push({ type: 'text', text: text || 'Décris cette image.' });
+        msgs.push({ role: 'user', content });
+
+        const prompt = LOCAL.processor.apply_chat_template(msgs, {
+          add_generation_prompt: true,
+          tokenizer_kwargs: { enable_thinking: !!think },
+        });
+        const raws = [];
+        for (const src of images) raws.push(await localImage(src));
+        const inputs = await LOCAL.processor(prompt, raws.length ? raws : undefined);
+
+        const split = makeThinkSplitter(
+          !!think,
+          (t) => send({ type: 'think', token: t }),
+          (t) => { answer += t; send({ type: 'content', token: t }); }
+        );
+        const streamer = new LOCAL.tjs.TextStreamer(LOCAL.processor.tokenizer, {
+          skip_prompt: true,
+          skip_special_tokens: true,
+          callback_function: (chunk) => split.feed(chunk),
+        });
+        await LOCAL.model.generate({
+          ...inputs,
+          max_new_tokens: think ? 2048 : 1024,
+          do_sample: true,
+          temperature: think ? 0.6 : 0.7,
+          top_p: think ? 0.95 : 0.8,
+          top_k: 20,
+          streamer,
+          stopping_criteria: stopper,
+        });
+        split.flush();
+
+        const store = localStoreRead();
+        const conv = store[id] || { id, title: (text || 'Image').slice(0, 48), messages: [] };
+        conv.messages.push({ role: 'user', content: text || '[image]' });
+        if (answer.trim()) conv.messages.push({ role: 'assistant', content: answer.trim() });
+        conv.updated = Date.now();
+        store[id] = conv;
+        localStoreWrite(store);
+        send({ type: 'done' });
+      } catch (err) {
+        console.error(err);
+        send({ type: 'error', message: String((err && err.message) || err) });
+      } finally {
+        try { controller.close(); } catch (e) {}
+        LOCAL.stopper = null;
+      }
+    },
+    cancel() { interrupt(); },
+  });
+  return { ok: true, status: 200, body };
+}
+
+async function sendMessage(retryText, retryImages) {
+  if (streaming) return;
+  closeExpertMenu();
+  const isRetry = retryText !== undefined;
+  const text = isRetry ? retryText : msgEl.value.trim();
+  const imagesToSend = isRetry ? (retryImages || []) : attachedImages.slice();
+  if (!text && imagesToSend.length === 0) return;
+
+  if (!isRetry) {
+    addUserBubble(text, imagesToSend);
+    msgEl.value = ''; autoResize(msgEl);
+    attachedImages = []; renderImagePreviews();
+  }
+  lastFailedMessage = { text, images: imagesToSend };
+
+  showTyping();
+  streaming = true;
+  stopRequested = false;
+  setSendMode('stop');
+
+  let thinkInterval = null, thinkStartTs = null;
+
+  function stopThinkTimer(finalSecs) {
+    if (thinkInterval) { clearInterval(thinkInterval); thinkInterval = null; }
+    return finalSecs;
+  }
+
+  // Rendu du contenu (markdown + KaTeX) au plus une fois par frame : évite de
+  // reparser tout le markdown à chaque token reçu, ce qui saccade le défilement
+  // quand les tokens arrivent vite.
+  let renderQueued = false;
+  function scheduleContentRender(bub, cursor, getText) {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => {
+      bub.innerHTML = renderMarkdown(getText());
+      renderMath(bub);
+      bub.appendChild(cursor);
+      scrollDown();
+      renderQueued = false;
+    });
+  }
+
+  activeAbortController = new AbortController();
+  const streamTimeoutId = setTimeout(() => {
+    stopRequested = true;
+    activeAbortController.abort();
+  }, ENGINE_LOCAL ? 900000 : 120000); // 2 min (15 min en local : inclut le 1er chargement du modèle) : filet de sécurité si le flux ne se termine/n'échoue jamais
+
+  try {
+    const res = ENGINE_LOCAL ? await localFetch(text, imagesToSend, thinking, activeAbortController.signal) : await fetch(API_BASE + '/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text, think: thinking, conversation_id: currentConversationId, images: imagesToSend, user_name: userName || undefined }),
+      signal: activeAbortController.signal
+    });
+
+    if (!res.ok || !res.body) {
+      throw new Error('Réponse serveur invalide (statut ' + res.status + ')');
+    }
+
+    hideTyping();
+    const { thinkPanel, thinkBody, thinkLabel, bub } = startBotMessage();
+    const cursor = document.createElement('span');
+    cursor.className = 'cursor';
+    bub.appendChild(cursor);
+
+    const reader = res.body.getReader();
+    activeReader = reader;
+    const decoder = new TextDecoder();
+    let thinkText = '', contentText = '';
+    let thinkStarted = false, contentStarted = false;
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        let payload;
+        try { payload = JSON.parse(line.slice(6)); } catch { continue; }
+
+        if (payload.type === 'meta') {
+          currentConversationId = payload.conversation_id;
+        } else if (payload.type === 'think') {
+          if (!thinkStarted) {
+            thinkPanel.style.display = 'block';
+            thinkPanel.classList.add('open');
+            thinkStarted = true;
+            thinkStartTs = performance.now();
+            thinkInterval = setInterval(() => {
+              const secs = Math.floor((performance.now() - thinkStartTs) / 1000);
+              thinkLabel.textContent = `Réflexion — ${secs}s`;
+            }, 1000);
+          }
+          thinkText += payload.token;
+          thinkBody.textContent = thinkText;
+          scrollDown();
+        } else if (payload.type === 'content') {
+          if (!contentStarted) {
+            if (thinkStarted) {
+              const secs = Math.max(1, Math.round((performance.now() - thinkStartTs) / 1000));
+              stopThinkTimer();
+              thinkLabel.textContent = `Réflexion — ${secs}s`;
+              thinkPanel.classList.remove('open');
+            }
+            contentStarted = true;
+          }
+          contentText += payload.token;
+          scheduleContentRender(bub, cursor, () => contentText);
+        } else if (payload.type === 'error') {
+          stopThinkTimer();
+          bub.innerHTML = 'Erreur : ' + escapeHTML(payload.message);
+        } else if (payload.type === 'done') {
+          stopThinkTimer();
+        }
+      }
+    }
+    // Filet de sécurité : si le flux ne bascule jamais en "content" (aucune balise
+    // </think> reconnue par le modèle), on affiche quand même la réflexion comme
+    // réponse plutôt que de laisser une bulle vide.
+    if (!contentText && thinkText) {
+      contentText = thinkText;
+      thinkPanel.style.display = 'none';
+    }
+    // Rendu final synchrone pour être sûr que le dernier fragment est bien affiché.
+    bub.innerHTML = renderMarkdown(contentText);
+    renderMath(bub);
+    cursor.remove();
+    if (stopRequested) {
+      contentText += (contentText ? '\n\n' : '') + '*(génération arrêtée)*';
+      bub.innerHTML = renderMarkdown(contentText);
+      renderMath(bub);
+    }
+    if (!contentText) bub.remove();
+    scrollDown();
+  } catch (e) {
+    hideTyping();
+    if (e && e.name === 'AbortError' && stopRequested) {
+      // Arrêt volontaire (bouton stop) ou timeout de sécurité : pas d'écran
+      // d'erreur ni de bouton Réessayer. Le `finally` ci-dessous remet le
+      // bouton en mode envoyer.
+      const { bub } = startBotMessage();
+      bub.innerHTML = renderMarkdown('*(génération arrêtée)*');
+      return;
+    }
+    console.error(e);
+    const offlineErr = e && e.message ? e.message : String(e);
+    const offlineAnswer = ENGINE_LOCAL ? null : offlineRespond(text);
+    const { bub } = startBotMessage();
+    bub.innerHTML = '';
+    if (offlineAnswer) {
+      // Le serveur est injoignable mais Aura peut quand même répondre à cette question simple.
+      const ansText = document.createElement('span');
+      ansText.textContent = offlineAnswer;
+      const tag = document.createElement('div');
+      tag.className = 'offline-tag';
+      tag.textContent = '🔌 Réponse hors-ligne — le serveur du modèle semble injoignable';
+      bub.appendChild(ansText);
+      bub.appendChild(tag);
+    } else {
+      const errText = document.createElement('span');
+      errText.textContent = "Ce n'est pas votre faute c'est la mienne !\n Une erreur inattendue s'est produite 😓";
+      const retryBtn = document.createElement('button');
+      retryBtn.className = 'retry-btn';
+      retryBtn.type = 'button';
+      retryBtn.textContent = 'Réessayer';
+      retryBtn.onclick = () => {
+        bub.closest('.msg-row').remove();
+        if (lastFailedMessage) sendMessage(lastFailedMessage.text, lastFailedMessage.images);
+      };
+      bub.appendChild(errText);
+      if (ENGINE_LOCAL) {
+        const detail = document.createElement('div');
+        detail.className = 'offline-tag';
+        detail.textContent = 'Détail : ' + offlineErr;
+        bub.appendChild(document.createElement('br'));
+        bub.appendChild(detail);
+      }
+      bub.appendChild(document.createElement('br'));
+      bub.appendChild(retryBtn);
+    }
+  } finally {
+    clearTimeout(streamTimeoutId);
+    activeReader = null;
+    activeAbortController = null;
+    streaming = false;
+    setSendMode('send');
+  }
+}
+
+if (window.marked) {
+  marked.setOptions({ breaks: true, gfm: true });
+}
+
+// Regex qui capture $$...$$, \[...\], \(...\) et $...$ (sur une seule ligne pour $...$
+// afin d'éviter de confondre des symboles monétaires isolés avec du LaTeX).
+const MATH_RE = /\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|\$[^\n$]+?\$/g;
+
+function renderMarkdown(text) {
+  // 1. On protège d'abord les blocs LaTeX pour que le parseur Markdown ne les
+  //    altère pas (ex: les "_" d'indices confondus avec de l'italique).
+  const mathBlocks = [];
+  const protectedText = text.replace(MATH_RE, (match) => {
+    mathBlocks.push(match);
+    return `\u0000MATH${mathBlocks.length - 1}\u0000`;
+  });
+
+  let html;
+  try {
+    html = window.marked ? marked.parse(protectedText) : escapeHTML(protectedText).replace(/\n/g, '<br>');
+  } catch (e) {
+    html = escapeHTML(protectedText).replace(/\n/g, '<br>');
+  }
+
+  // 2. On restitue les blocs LaTeX tels quels (KaTeX les typesettera ensuite).
+  html = html.replace(/\u0000MATH(\d+)\u0000/g, (_, i) => mathBlocks[Number(i)]);
+
+  return window.DOMPurify ? DOMPurify.sanitize(html) : html;
+}
+
+function renderMath(el) {
+  if (window.renderMathInElement) {
+    try {
+      renderMathInElement(el, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '\\[', right: '\\]', display: true },
+          { left: '$', right: '$', display: false },
+          { left: '\\(', right: '\\)', display: false }
+        ],
+        throwOnError: false
+      });
+    } catch (e) {}
+  }
+  addCopyButtons(el);
+}
+
+const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const ICON_CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+// Ajoute un bouton "Copier" en haut à droite de chaque bloc <pre> non déjà équipé.
+function addCopyButtons(el) {
+  const blocks = el.querySelectorAll('pre');
+  blocks.forEach((pre) => {
+    if (pre.querySelector('.code-copy-btn')) return;
+    pre.style.position = 'relative';
+    const btn = document.createElement('button');
+    btn.className = 'code-copy-btn';
+    btn.type = 'button';
+    btn.innerHTML = ICON_COPY;
+    btn.setAttribute('aria-label', 'Copier le code');
+    btn.onclick = () => {
+      const code = pre.querySelector('code');
+      const text = code ? code.textContent : pre.textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        btn.innerHTML = ICON_CHECK;
+        btn.classList.add('copied');
+        setTimeout(() => { btn.innerHTML = ICON_COPY; btn.classList.remove('copied'); }, 1500);
+      }).catch(() => {});
+    };
+    pre.appendChild(btn);
+  });
+}
+
+toggleSend();
+
+(async function checkVisionCapability() {
+  if (ENGINE_LOCAL) return; // Qwen3.5 local comprend les images
+  try {
+    const res = await fetch(API_BASE + '/capabilities');
+    const data = await res.json();
+    if (!data.vision) {
+      const btn = document.getElementById('imageBtn');
+      btn.disabled = true;
+      btn.style.opacity = '.4';
+      btn.style.cursor = 'not-allowed';
+      btn.title = "Le modèle chargé ne comprend pas les images (pointez MODEL_NAME vers un modèle image-text-to-text pour l'activer).";
+      btn.onclick = (e) => { e.preventDefault(); };
+    }
+  } catch (e) {}
+})();
+
+// Déclenché en tout dernier : tout le script (OWL_SVG, fonctions, etc.) est
+// garanti d'être initialisé à ce stade, ce qui évite de casser le reste des
+// écouteurs d'événements si on demande le prénom ou qu'on rafraîchit l'accueil.
+if (!userName) { openNameOverlay(); } else { refreshWelcomeIfShown(); }
+</script>
+</body>
+</html>
